@@ -109,24 +109,24 @@ _file_lock = threading.Lock()
 # Chrome 指纹配置: impersonate 与 sec-ch-ua 必须匹配真实浏览器
 _CHROME_PROFILES = [
     {
-        "major": 131, "impersonate": "chrome131",
-        "build": 6778, "patch_range": (69, 205),
-        "sec_ch_ua": '"Google Chrome";v="131", "Chromium";v="131", "Not_A Brand";v="24"',
+        "major": 110, "impersonate": "chrome110",
+        "build": 5481, "patch_range": (77, 177),
+        "sec_ch_ua": '"Chromium";v="110", "Not A(Brand";v="24", "Google Chrome";v="110"',
     },
     {
-        "major": 133, "impersonate": "chrome133a",
-        "build": 6943, "patch_range": (33, 153),
-        "sec_ch_ua": '"Not(A:Brand";v="99", "Google Chrome";v="133", "Chromium";v="133"',
+        "major": 116, "impersonate": "chrome116",
+        "build": 5845, "patch_range": (96, 190),
+        "sec_ch_ua": '"Not)A;Brand";v="24", "Chromium";v="116", "Google Chrome";v="116"',
     },
     {
-        "major": 136, "impersonate": "chrome136",
-        "build": 7103, "patch_range": (48, 175),
-        "sec_ch_ua": '"Chromium";v="136", "Google Chrome";v="136", "Not.A/Brand";v="99"',
+        "major": 120, "impersonate": "chrome120",
+        "build": 6099, "patch_range": (109, 214),
+        "sec_ch_ua": '"Not_A Brand";v="8", "Chromium";v="120", "Google Chrome";v="120"',
     },
     {
-        "major": 142, "impersonate": "chrome142",
-        "build": 7540, "patch_range": (30, 150),
-        "sec_ch_ua": '"Chromium";v="142", "Google Chrome";v="142", "Not_A Brand";v="99"',
+        "major": 124, "impersonate": "chrome124",
+        "build": 6367, "patch_range": (60, 155),
+        "sec_ch_ua": '"Not-A.Brand";v="99", "Chromium";v="124", "Google Chrome";v="124"',
     },
 ]
 
@@ -139,6 +139,32 @@ def _random_chrome_version():
     full_ver = f"{major}.0.{build}.{patch}"
     ua = f"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{full_ver} Safari/537.36"
     return profile["impersonate"], major, full_ver, ua, profile["sec_ch_ua"]
+
+
+def reload_config():
+    """重新加载配置到全局变量"""
+    global DUCKMAIL_API_BASE, DUCKMAIL_BEARER, DEFAULT_TOTAL_ACCOUNTS, DEFAULT_PROXY
+    global DEFAULT_OUTPUT_FILE, ENABLE_OAUTH, OAUTH_REQUIRED, OAUTH_ISSUER
+    global OAUTH_CLIENT_ID, OAUTH_REDIRECT_URI, AK_FILE, RK_FILE, TOKEN_JSON_DIR
+    global UPLOAD_API_URL, UPLOAD_API_TOKEN
+
+    config = _load_config()
+    DUCKMAIL_API_BASE = config["duckmail_api_base"]
+    DUCKMAIL_BEARER = config["duckmail_bearer"]
+    DEFAULT_TOTAL_ACCOUNTS = config["total_accounts"]
+    DEFAULT_PROXY = config["proxy"]
+    DEFAULT_OUTPUT_FILE = config["output_file"]
+    ENABLE_OAUTH = _as_bool(config.get("enable_oauth", True))
+    OAUTH_REQUIRED = _as_bool(config.get("oauth_required", True))
+    OAUTH_ISSUER = config["oauth_issuer"].rstrip("/")
+    OAUTH_CLIENT_ID = config["oauth_client_id"]
+    OAUTH_REDIRECT_URI = config["oauth_redirect_uri"]
+    AK_FILE = config["ak_file"]
+    RK_FILE = config["rk_file"]
+    TOKEN_JSON_DIR = config["token_json_dir"]
+    UPLOAD_API_URL = config["upload_api_url"]
+    UPLOAD_API_TOKEN = config["upload_api_token"]
+
 
 
 def _random_delay(low=0.3, high=1.0):
@@ -669,7 +695,9 @@ class ChatGPTRegister:
     BASE = "https://chatgpt.com"
     AUTH = "https://auth.openai.com"
 
-    def __init__(self, proxy: str = None, tag: str = ""):
+    def __init__(self, proxy: str = None, tag: str = "", log_callback: callable = None):
+        self.log_callback = log_callback
+
         self.tag = tag  # 线程标识，用于日志
         self.device_id = str(uuid.uuid4())
         self.auth_session_logging_id = str(uuid.uuid4())
@@ -711,13 +739,19 @@ class ChatGPTRegister:
             except Exception:
                 lines.append(f"{prefix}[Response] {str(body)[:1000]}")
         lines.append(f"{'='*60}")
+        msg = "\n".join(lines)
+        if self.log_callback:
+            self.log_callback(msg)
         with _print_lock:
-            print("\n".join(lines))
+            print(msg)
 
     def _print(self, msg):
         prefix = f"[{self.tag}] " if self.tag else ""
+        full_msg = f"{prefix}{msg}"
+        if self.log_callback:
+            self.log_callback(full_msg)
         with _print_lock:
-            print(f"{prefix}{msg}")
+            print(full_msg)
 
     # ==================== DuckMail 临时邮箱 ====================
 
@@ -1693,14 +1727,17 @@ class ChatGPTRegister:
 
 # ==================== 并发批量注册 ====================
 
-def _register_one(idx, total, proxy, output_file):
+def _register_one(idx, total, proxy, output_file, log_callback=None):
+
     """单个注册任务 (在线程中运行) - 使用 DuckMail 临时邮箱"""
     reg = None
     try:
-        reg = ChatGPTRegister(proxy=proxy, tag=f"{idx}")
+        reg = ChatGPTRegister(proxy=proxy, tag=f"{idx}", log_callback=log_callback)
+
 
         # 1. 创建 DuckMail 临时邮箱
         reg._print("[DuckMail] 创建临时邮箱...")
+
         email, email_pwd, mail_token = reg.create_temp_email()
         tag = email.split("@")[0]
         reg.tag = tag  # 更新 tag
@@ -1710,12 +1747,15 @@ def _register_one(idx, total, proxy, output_file):
         birthdate = _random_birthdate()
 
         with _print_lock:
-            print(f"\n{'='*60}")
-            print(f"  [{idx}/{total}] 注册: {email}")
-            print(f"  ChatGPT密码: {chatgpt_password}")
-            print(f"  邮箱密码: {email_pwd}")
-            print(f"  姓名: {name} | 生日: {birthdate}")
-            print(f"{'='*60}")
+            msg = (f"\n{'='*60}\n"
+                   f"  [{idx}/{total}] 注册: {email}\n"
+                   f"  ChatGPT密码: {chatgpt_password}\n"
+                   f"  邮箱密码: {email_pwd}\n"
+                   f"  姓名: {name} | 生日: {birthdate}\n"
+                   f"{'='*60}")
+            if log_callback:
+                log_callback(msg)
+            print(msg)
 
         # 2. 执行注册流程
         reg.run_register(email, chatgpt_password, name, birthdate, mail_token)
@@ -1741,20 +1781,29 @@ def _register_one(idx, total, proxy, output_file):
                 out.write(f"{email}----{chatgpt_password}----{email_pwd}----oauth={'ok' if oauth_ok else 'fail'}\n")
 
         with _print_lock:
-            print(f"\n[OK] [{tag}] {email} 注册成功!")
+            msg = f"\n[OK] [{tag}] {email} 注册成功!"
+            if log_callback:
+                log_callback(msg)
+            print(msg)
         return True, email, None
 
     except Exception as e:
         error_msg = str(e)
         with _print_lock:
-            print(f"\n[FAIL] [{idx}] 注册失败: {error_msg}")
+            msg = f"\n[FAIL] [{idx}] 注册失败: {error_msg}"
+            if log_callback:
+                log_callback(msg)
+            print(msg)
             traceback.print_exc()
         return False, None, error_msg
 
 
 def run_batch(total_accounts: int = 3, output_file="registered_accounts.txt",
-              max_workers=3, proxy=None):
+              max_workers=3, proxy=None, log_callback=None):
+
     """并发批量注册 - DuckMail 临时邮箱版"""
+    reload_config()
+
 
     if not DUCKMAIL_BEARER:
         print("❌ 错误: 未设置 DUCKMAIL_BEARER 环境变量")
@@ -1783,8 +1832,9 @@ def run_batch(total_accounts: int = 3, output_file="registered_accounts.txt",
         futures = {}
         for idx in range(1, total_accounts + 1):
             future = executor.submit(
-                _register_one, idx, total_accounts, proxy, output_file
+                _register_one, idx, total_accounts, proxy, output_file, log_callback
             )
+
             futures[future] = idx
 
         for future in as_completed(futures):

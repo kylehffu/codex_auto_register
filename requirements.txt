@@ -1,0 +1,5 @@
+streamlit
+curl_cffi
+requests
+urllib3
+orjson

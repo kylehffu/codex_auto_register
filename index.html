@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Codex 注册机 | 极客面板</title>
+    <style>
+        :root {
+            --primary: #41D1FF;
+            --secondary: #BD34FE;
+            --bg: #0b0e14;
+            --panel: rgba(255, 255, 255, 0.05);
+            --text: #e0e0e0;
+            --success: #00ff88;
+            --error: #ff4b2b;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            overflow-x: hidden;
+            background: radial-gradient(circle at 50% 50%, #1a1f35 0%, #0b0e14 100%);
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 40px 20px;
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 30px;
+        }
+
+        @media (max-width: 968px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        header {
+            grid-column: 1 / -1;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            background: linear-gradient(45deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            font-size: 1rem;
+            color: #888;
+            letter-spacing: 2px;
+        }
+
+        .card {
+            background: var(--panel);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        h2 {
+            margin-bottom: 25px;
+            font-size: 1.25rem;
+            font-weight: 500;
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 0.9rem;
+            color: #aaa;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 12px 16px;
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            color: #fff;
+            transition: 0.3s;
+            outline: none;
+        }
+
+        input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 10px rgba(65, 209, 255, 0.2);
+        }
+
+        .btn {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(45deg, var(--primary), var(--secondary));
+            border: none;
+            border-radius: 12px;
+            color: #fff;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-top: 10px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(189, 52, 254, 0.4);
+        }
+
+        .btn:disabled {
+            background: #444;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* 日志窗口 */
+        .log-container {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+
+        #log-window {
+            flex-grow: 1;
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 12px;
+            padding: 20px;
+            font-family: 'Fira Code', 'Courier New', monospace;
+            font-size: 0.85rem;
+            overflow-y: auto;
+            max-height: 600px;
+            line-height: 1.6;
+            color: #64ffda;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .log-entry {
+            margin-bottom: 4px;
+            padding-left: 20px;
+            position: relative;
+        }
+
+        .log-entry::before {
+            content: '>';
+            position: absolute;
+            left: 0;
+            color: var(--primary);
+        }
+
+        .log-entry.error { color: var(--error); }
+        .log-entry.success { color: var(--success); }
+        .log-entry.info { color: var(--primary); }
+
+        /* 状态条 */
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            font-size: 0.9rem;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #444;
+        }
+
+        .dot.active {
+            background: var(--success);
+            box-shadow: 0 0 8px var(--success);
+            animation: pulse-green 2s infinite;
+        }
+
+        @keyframes pulse-green {
+            0% { transform: scale(0.95); opacity: 0.7; }
+            70% { transform: scale(1.1); opacity: 1; }
+            100% { transform: scale(0.95); opacity: 0.7; }
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>CODEX 注册机</h1>
+            <div class="subtitle">AUTOMATED ACCOUNT FACTORY</div>
+        </header>
+
+        <section class="card">
+            <h2>⚙️ 控制面板</h2>
+            <div class="form-group">
+                <label>注册数量</label>
+                <input type="number" id="total_accounts" value="3" min="1">
+            </div>
+            <div class="form-group">
+                <label>并发线程</label>
+                <input type="number" id="max_workers" value="3" min="1">
+            </div>
+            <div class="form-group">
+                <label>DuckMail Bearer (Token)</label>
+                <input type="password" id="duckmail_bearer" placeholder="输入 API Token">
+            </div>
+            <div class="form-group">
+                <label>代理设置 (http://user:pass@host:port)</label>
+                <input type="text" id="proxy" placeholder="可选代理地址">
+            </div>
+            <button class="btn" id="start-btn">开始注册任务</button>
+            <div style="margin-top: 20px; font-size: 0.8rem; color: #666; text-align: center;">
+                配置会自动保存到 config.json
+            </div>
+        </section>
+
+        <section class="card log-container">
+            <div class="status-bar">
+                <div class="status-indicator">
+                    <div class="dot" id="status-dot"></div>
+                    <span id="status-text">系统就绪</span>
+                </div>
+                <div id="time-display">00:00:00</div>
+            </div>
+            <div id="log-window">
+                <div class="log-entry info">系统初始化完成...</div>
+                <div class="log-entry info">等待用户指令...</div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        const statusDot = document.getElementById('status-dot');
+        const statusText = document.getElementById('status-text');
+        const logWindow = document.getElementById('log-window');
+        const startBtn = document.getElementById('start-btn');
+
+        // 加载配置
+        async function loadConfig() {
+            try {
+                const res = await fetch('/api/config');
+                const config = await res.json();
+                document.getElementById('total_accounts').value = config.total_accounts || 3;
+                document.getElementById('duckmail_bearer').value = config.duckmail_bearer || '';
+                document.getElementById('proxy').value = config.proxy || '';
+                document.getElementById('max_workers').value = config.max_workers || 3;
+                addLog('配置加载成功', 'info');
+            } catch (err) {
+                addLog('配置加载失败: ' + err, 'error');
+            }
+        }
+
+        function addLog(msg, type = '') {
+            const div = document.createElement('div');
+            div.className = `log-entry ${type}`;
+            div.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+            logWindow.appendChild(div);
+            logWindow.scrollTop = logWindow.scrollHeight;
+        }
+
+        // 启动任务
+        startBtn.onclick = async () => {
+            const config = {
+                total_accounts: parseInt(document.getElementById('total_accounts').value),
+                max_workers: parseInt(document.getElementById('max_workers').value),
+                duckmail_bearer: document.getElementById('duckmail_bearer').value,
+                proxy: document.getElementById('proxy').value,
+            };
+
+            // 先保存配置
+            await fetch('/api/config', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ...config, duckmail_api_base: "https://api.duckmail.sbs" })
+            });
+
+            // 触发启动
+            const res = await fetch('/api/start', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(config)
+            });
+
+            const data = await res.json();
+            if (data.status === 'success') {
+                setRunning(true);
+            } else {
+                addLog('启动失败: ' + data.message, 'error');
+            }
+        };
+
+        function setRunning(running) {
+            if (running) {
+                statusDot.classList.add('active');
+                statusText.textContent = '正在运行中';
+                startBtn.disabled = true;
+            } else {
+                statusDot.classList.remove('active');
+                statusText.textContent = '任务已结束';
+                startBtn.disabled = false;
+            }
+        }
+
+        // SSE 日志监听
+        const eventSource = new EventSource('/api/logs');
+        eventSource.onmessage = (event) => {
+            const data = JSON.parse(event.data);
+            if (data.msg === 'ping') return;
+            
+            if (data.msg.includes('DONE:')) {
+                setRunning(false);
+                addLog(data.msg, 'success');
+            } else if (data.msg.includes('CRIT_ERROR:')) {
+                setRunning(false);
+                addLog(data.msg, 'error');
+            } else {
+                addLog(data.msg);
+                // 检查是否正在运行
+                if (!startBtn.disabled) setRunning(true);
+            }
+        };
+
+        // 定时轮询状态
+        setInterval(async () => {
+            const res = await fetch('/api/status');
+            const data = await res.json();
+            setRunning(data.is_running);
+        }, 5000);
+
+        loadConfig();
+    </script>
+</body>
+</html>
